@@ -23,7 +23,9 @@ For both Claude and Codex, at a glance:
 | Red bar | 90% used, pace yourself |
 | **Bold blue time** | Use it or lose it: the limit resets soon and over 20% is still unspent |
 
-The blue alert starts an hour before a 5-hour reset and a day before a weekly one. Click the bar for exact reset times.
+Click the bubbles to unfold two compact frosted-black glass columns, exactly as wide as the menu bar bubbles above. Each column lists local live sessions with a full-width title, running or idle state, elapsed time, and cumulative token usage (including cached input). Click a row to open that session in Claude or Codex. Claude desktop links use its host session ID; Claude CLI sessions without a desktop host ID are shown but cannot be opened from this panel. Timers tick each second and sessions refresh every five seconds while open. Scroll for more sessions and hover for full titles and exact token totals. Escape or clicking outside dismisses the panel. Right-click for Refresh, Open at Login, and Quit.
+
+The blue alert starts an hour before a 5-hour reset and a day before a weekly one. The menu bar continues to show usage and reset countdowns.
 
 | | |
 | --- | --- |
@@ -52,7 +54,7 @@ It opens at login. You can turn that off from its menu.
 
 ## Privacy
 
-Usage Bar never sees your passwords or tokens. It asks the Claude Code and Codex command line tools you are already signed in to for your usage, and reads two local settings for the model names. It has no analytics and no server.
+Usage Bar never sees your passwords or tokens. It asks the Claude Code and Codex command line tools you are already signed in to for your usage, and reads local settings, session registries, and read-only session logs for model names and session statistics. It has no analytics and no server.
 
 Those usage requests are not a documented public API, so an update to either tool could break them.
 

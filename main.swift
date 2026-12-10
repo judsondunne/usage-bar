@@ -1,5 +1,6 @@
 import AppKit
 import ServiceManagement
+import SwiftUI
 
 // MARK: - Model
 
@@ -271,6 +272,11 @@ enum Panel {
 
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var item: NSStatusItem!
+    let dashboard = SessionDashboard()
+    var sessionPanel: NSPanel?
+    var outsideClick: Any?
+    var localClick: Any?
+    var panelTimer: Timer?
     var claude = Provider(name: "Claude", model: "", italicModel: true, iconName: "claude")
     var codex = Provider(name: "Codex", model: "", italicModel: false, iconName: "codex")
     var lastShrink = Date.distantPast, busy = false, lastPoll = Date.distantPast
@@ -284,10 +290,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: Panel.total(0))
         item.autosaveName = "UsageBar"
         item.button?.imagePosition = .imageOnly
-        let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false; item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         let d = UserDefaults.standard
         if !d.bool(forKey: "didRegisterLogin") { try? SMAppService.mainApp.register(); d.set(true, forKey: "didRegisterLogin") }
         redraw(); refresh()
+        if CommandLine.arguments.contains("--show-panel") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.togglePanel() } }
         let t = Timer(timeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
         t.tolerance = 3; RunLoop.main.add(t, forMode: .common)
         let ft = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.fit() }
@@ -341,7 +350,73 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func redraw() {
         item.button?.image = Panel.image([claude, codex])
+        dashboard.providers = [claude, codex]
         item.button?.setAccessibilityLabel([claude, codex].map { "\($0.name): 5 hour \(Int($0.fiveHour?.percent ?? 0)) percent, week \(Int($0.week?.percent ?? 0)) percent" }.joined(separator: ". "))
+    }
+
+    @objc func togglePanel() {
+        if sessionPanel?.isVisible == true { closePanel(); return }
+        guard let button = item.button, let window = button.window else { return }
+        dashboard.refresh()
+        let screen = window.screen ?? NSScreen.main!
+        let width = min(Panel.total(Panel.level), screen.visibleFrame.width - 24)
+        let height = sessionPanelHeight
+        let panel = SessionWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                                  styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
+        panel.level = .popUpMenu; panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.contentView = NSHostingView(rootView: SessionPanelView(model: dashboard,
+            refresh: { [weak self] in self?.refresh(); self?.dashboard.refresh() },
+            close: { [weak self] in self?.closePanel() },
+            login: { [weak self] in self?.toggleLogin() }, quit: { [weak self] in self?.quit() },
+            open: { [weak self] session in self?.openSession(session) }))
+        let trigger = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let x = trigger.midX - width / 2
+        panel.setFrameOrigin(NSPoint(x: x, y: trigger.minY - height - 8))
+        sessionPanel = panel
+        dashboard.onUpdate = { [weak self] in self?.resizeSessionPanel() }
+        panel.orderFrontRegardless(); panel.makeKey()
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.closePanel() }
+        localClick = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+            if event.type == .keyDown && event.keyCode == 53 { self?.closePanel(); return nil }
+            if event.type != .keyDown, let p = self?.sessionPanel, event.window !== p, event.window !== self?.item.button?.window { self?.closePanel() }
+            return event
+        }
+        panelTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.dashboard.refresh() }
+    }
+
+    func openSession(_ session: LiveSession) {
+        guard let url = session.destination else { return }
+        closePanel()
+        if !NSWorkspace.shared.open(url) {
+            let alert = NSAlert()
+            alert.messageText = "Couldn't open \(session.provider)"
+            alert.informativeText = "Make sure \(session.provider) is installed, then try this session again."
+            alert.runModal()
+        }
+    }
+
+    var sessionPanelHeight: CGFloat {
+        let rows = max(1, dashboard.sessions.filter { $0.provider == "Claude" }.count, dashboard.sessions.filter { $0.provider == "Codex" }.count)
+        return CGFloat(30 + min(rows, 6) * 38)
+    }
+
+    func resizeSessionPanel() {
+        guard let panel = sessionPanel else { return }
+        var frame = panel.frame
+        let top = frame.maxY
+        frame.size.height = sessionPanelHeight
+        frame.origin.y = top - frame.height
+        panel.setFrame(frame, display: true)
+    }
+
+    func closePanel() {
+        panelTimer?.invalidate(); panelTimer = nil
+        if let outsideClick { NSEvent.removeMonitor(outsideClick) }; outsideClick = nil
+        if let localClick { NSEvent.removeMonitor(localClick) }; localClick = nil
+        sessionPanel?.orderOut(nil); sessionPanel = nil
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
