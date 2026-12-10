@@ -1,10 +1,12 @@
-<p align="center"><img src="docs/hero-dark.png" alt="Usage Bar on a MacBook Pro"></p>
+<p align="center"><img src="docs/hero-dark.png" alt="See your Claude and Codex usage in real time"></p>
 
 # Usage Bar
 
 **Use every drop of your plan.** Usage Bar puts your live Claude and Codex limits in the Mac menu bar, so you never hit a limit by surprise and never let quota you paid for expire unused.
 
 <p align="center"><img src="docs/demo.gif" alt="Usage climbing from green to red, then resetting"></p>
+
+<p align="center"><a href="docs/promo.mp4"><b>Watch the 19-second video</b></a></p>
 
 ## What it shows
 
@@ -53,8 +55,6 @@ It opens at login. You can turn that off from its menu.
 Usage Bar never sees your passwords or tokens. It asks the Claude Code and Codex command line tools you are already signed in to for your usage, and reads two local settings for the model names. It has no analytics and no server.
 
 Those usage requests are not a documented public API, so an update to either tool could break them.
-
-<p align="center"><img src="docs/hero-light.png" alt="Usage Bar in light mode"></p>
 
 ---
 
