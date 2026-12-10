@@ -1,0 +1,26 @@
+# Draws the two panel icons and the app icon to match the reference photo.
+import sys
+from PIL import Image, ImageDraw, ImageChops
+src, out = sys.argv[1], sys.argv[2]
+N=1024
+def rr(col): 
+    m=Image.new('L',(N,N),0); ImageDraw.Draw(m).rounded_rectangle((0,0,N-1,N-1),int(N*.24),fill=255)
+    i=Image.new('RGBA',(N,N),(0,0,0,0)); i.paste(col,(0,0),m); return i,m
+def grad(a,b):
+    g=Image.new('RGBA',(1,N)); [g.putpixel((0,y),tuple(int(p+(q-p)*y/N) for p,q in zip(a,b))+(255,)) for y in range(N)]
+    return g.resize((N,N))
+# Claude: vivid orange tile with Claude's own starburst, masked out of the installed icon
+im=Image.open(src).convert('RGBA').resize((N,N),Image.LANCZOS); bb=im.getchannel('A').point(lambda v:255 if v>200 else 0).getbbox()
+im=im.crop(bb).resize((N,N),Image.LANCZOS)
+star=im.getchannel('B').point(lambda v:max(0,min(255,int((v-120)*255/70))))
+safe=Image.new('L',(N,N),0); ImageDraw.Draw(safe).rectangle((90,90,N-90,N-90),fill=255); star=ImageChops.multiply(star,safe)
+c,_=rr(grad((255,104,36),(250,72,14))); c.paste((255,246,232,255),(0,0),star); c.resize((256,256),Image.LANCZOS).save(out+'/claude.png')
+# Codex: the official Codex icon, trimmed of its margin
+x=Image.open('/Applications/Codex.app/Contents/Resources/icon-codex-light.png').convert('RGBA')
+x=x.crop(x.getchannel('A').point(lambda v:255 if v>200 else 0).getbbox()).resize((256,256),Image.LANCZOS); x.save(out+'/codex.png')
+# App icon: both tiles' bars
+a=Image.new('RGBA',(N,N),(0,0,0,0)); b,_=rr(grad((36,12,13),(12,4,5))); b=b.resize((824,824)); a.paste(b,(100,100),b); d=ImageDraw.Draw(a)
+for y,ic,f in [(330,c,.62),(570,x,.3)]:
+    t=ic.resize((130,130),Image.LANCZOS); a.paste(t,(200,y),t)
+    d.rounded_rectangle((370,y+30,820,y+100),35,fill=(140,131,115)); d.rounded_rectangle((370,y+30,370+int(450*f),y+100),35,fill=(82,245,42))
+a.save(out+'/app.png')

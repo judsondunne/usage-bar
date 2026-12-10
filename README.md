@@ -1,0 +1,61 @@
+<p align="center"><img src="docs/hero-dark.png" alt="Usage Bar on a MacBook Pro"></p>
+
+# Usage Bar
+
+**Use every drop of your plan.** Usage Bar puts your live Claude and Codex limits in the Mac menu bar, so you never hit a limit by surprise and never let quota you paid for expire unused.
+
+<p align="center"><img src="docs/demo.gif" alt="Usage climbing from green to red, then resetting"></p>
+
+## What it shows
+
+For both Claude and Codex, at a glance:
+
+- The model you used last
+- Your **5-hour** and **weekly** usage, as a bar and a percentage
+- How long until each one resets, rounded so it reads instantly (`46m`, `2h`, `5d`)
+
+| You see | It means |
+| --- | --- |
+| Green bar | Plenty left |
+| Amber bar | 75% used |
+| Red bar | 90% used, pace yourself |
+| **Bold blue time** | Use it or lose it: the limit resets soon and over 20% is still unspent |
+
+The blue alert starts an hour before a 5-hour reset and a day before a weekly one. Click the bar for exact reset times.
+
+| | |
+| --- | --- |
+| ![See the wall before you hit it](docs/limit-dark.png) | ![Use it before you lose it](docs/reset-light.png) |
+
+## Install
+
+You need macOS 14 or later, Xcode's command line tools, Python 3 with Pillow, and the Claude and Codex desktop apps (their icons are read from your own copies at build time). Sign in to [Claude Code](https://claude.com/claude-code) and Codex first.
+
+```bash
+git clone https://github.com/judsondunne/usage-bar.git
+cd usage-bar
+python3 -m pip install pillow
+./build.sh
+cp -R "Usage Bar.app" /Applications/
+open "/Applications/Usage Bar.app"
+```
+
+It opens at login. You can turn that off from its menu.
+
+## Details
+
+- **Fits beside the notch.** When the menu bar gets crowded it drops the names rather than disappearing.
+- **Frosted glass look** that adapts to light and dark menu bars.
+- **Refreshes every two minutes**, and after your Mac wakes.
+
+## Privacy
+
+Usage Bar never sees your passwords or tokens. It asks the Claude Code and Codex command line tools you are already signed in to for your usage, and reads two local settings for the model names. It has no analytics and no server.
+
+Those usage requests are not a documented public API, so an update to either tool could break them.
+
+<p align="center"><img src="docs/hero-light.png" alt="Usage Bar in light mode"></p>
+
+---
+
+Not affiliated with or endorsed by Anthropic, OpenAI or Apple. Claude, Codex and Mac are trademarks of their owners.
