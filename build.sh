@@ -19,5 +19,5 @@ P
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift ProviderSelection.swift -o "$A/Contents/MacOS/UsageBar"
+xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift ProviderSelection.swift UsageStatus.swift -o "$A/Contents/MacOS/UsageBar"
 codesign --force --sign - "$A"; rm -rf .build; echo built

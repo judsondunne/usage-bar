@@ -24,6 +24,7 @@ struct Provider {
     var week: Window?
     var updated: Date?
     var error: String?
+    var problem: UsageProblem?
     var stale: Bool { updated.map { Date().timeIntervalSince($0) > 900 } ?? false }
 }
 
@@ -78,6 +79,27 @@ enum CLI {
     }()
 
     static func first(_ paths: [String]) -> String? { paths.first { FileManager.default.isExecutableFile(atPath: $0) } }
+
+    /// Runs a short command and returns its standard output, or nil if it can't start or takes too long.
+    static func output(_ exe: String, _ args: [String], timeout: TimeInterval = 15) -> Data? {
+        let p = Process(), outP = Pipe()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        let home = NSHomeDirectory()
+        p.environment = ["HOME": home, "USER": NSUserName(), "LANG": "en_US.UTF-8", "DISABLE_AUTOUPDATER": "1",
+                         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:\(home)/.local/bin"]
+        p.currentDirectoryURL = workDir
+        p.standardInput = FileHandle.nullDevice; p.standardOutput = outP; p.standardError = FileHandle.nullDevice
+        let done = DispatchGroup()
+        done.enter(); p.terminationHandler = { _ in done.leave() }
+        do { try p.run() } catch { return nil }
+        var data = Data()
+        done.enter()
+        DispatchQueue.global(qos: .utility).async { data = outP.fileHandleForReading.readDataToEndOfFile(); done.leave() }
+        if done.wait(timeout: .now() + timeout) == .timedOut { p.terminate(); return nil }
+        // No exit-status check: `claude auth status` exits 1 when signed out, and that output is what we need.
+        return data
+    }
 }
 
 func parseISO(_ s: String?) -> Date? {
@@ -86,8 +108,11 @@ func parseISO(_ s: String?) -> Date? {
 }
 
 enum ClaudeSource {
-    static func fetch() -> (Window, Window)? {
-        guard let exe = CLI.first(["\(NSHomeDirectory())/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) else { return nil }
+    static var executable: String? { CLI.first(["\(NSHomeDirectory())/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) }
+
+    /// Usage, or the reason there is none.
+    static func fetch() -> ((Window, Window)?, UsageProblem?) {
+        guard let exe = executable else { return (nil, .notInstalled) }
         let r = CLI.ask(exe, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                               "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"],
                         [#"{"type":"control_request","request_id":"i","request":{"subtype":"initialize"}}"#,
@@ -95,12 +120,15 @@ enum ClaudeSource {
             guard let a = o["response"] as? [String: Any], a["request_id"] as? String == "u" else { return nil }
             return a["response"] as? [String: Any] ?? [:]
         }
-        guard let limits = r?["rate_limits"] as? [String: Any] else { return nil }
+        if let problem = UsageStatus.claudeProblem(reply: r, loggedIn: {
+            CLI.output(exe, ["auth", "status", "--json"]).flatMap(UsageStatus.loggedIn(authStatusJSON:))
+        }) { return (nil, problem) }
+        guard let limits = r?["rate_limits"] as? [String: Any] else { return (nil, .noReply) }
         func win(_ k: String) -> Window {
             let d = limits[k] as? [String: Any]
             return Window(percent: (d?["utilization"] as? NSNumber)?.doubleValue ?? 0, resetsAt: parseISO(d?["resets_at"] as? String))
         }
-        return (win("five_hour"), win("seven_day"))
+        return ((win("five_hour"), win("seven_day")), nil)
     }
 
     /// The model used most recently in Claude Code, e.g. "Opus 5.5".
@@ -251,7 +279,11 @@ enum Panel {
         let top = h / 2 + 5.75, bot = h / 2 - 5.75
         if level == 0 {
         text(p.name, x0 + xName, midY: top - 0.4, .systemFont(ofSize: 10, weight: .bold), Style.title, maxW: 38)
-        text(p.model, x0 + xName, midY: bot, .systemFont(ofSize: 8.5, weight: .medium), Style.text, skew: p.italicModel ? 0.18 : 0, maxW: 37)
+        if p.problem?.needsSignIn == true {
+            text("Sign in", x0 + xName, midY: bot, .systemFont(ofSize: 8.5, weight: .bold), Style.nudge, maxW: 37)
+        } else {
+            text(p.model, x0 + xName, midY: bot, .systemFont(ofSize: 8.5, weight: .medium), Style.text, skew: p.italicModel ? 0.18 : 0, maxW: 37)
+        }
         }
         row("5h", p.fiveHour, x0, top, leadFive); row("wk", p.week, x0, bot, leadWeek)
         ctx.restoreGraphicsState()
@@ -294,6 +326,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         redraw(); refresh()
     }
     var lastShrink = Date.distantPast, busy = false, lastPoll = Date.distantPast
+    /// Set when the user starts signing in, so usage is re-checked every tick until it works.
+    var signInStarted: Date?
     let queue = DispatchQueue(label: "usage", attributes: .concurrent)
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -322,7 +356,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func tick() {
         redraw()
-        if Date().timeIntervalSince(lastPoll) > 120 { refresh() }
+        if let s = signInStarted, claude.problem?.needsSignIn != true || Date().timeIntervalSince(s) > 600 { signInStarted = nil }
+        if Date().timeIntervalSince(lastPoll) > (signInStarted == nil ? 120 : 15) { refresh() }
+    }
+
+    /// Opens Terminal on Claude Code's own sign-in, by full path so it works when the CLI isn't on PATH.
+    @objc func signInToClaude() {
+        closePanel()
+        guard let exe = ClaudeSource.executable else { return }
+        let script = CLI.workDir.appendingPathComponent("Sign in to Claude Code.command")
+        do {
+            try UsageStatus.signInScript(executable: exe).write(to: script, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        } catch { NSAlert(error: error).runModal(); return }
+        signInStarted = Date()
+        NSWorkspace.shared.open(script)
     }
 
     /// macOS hides a menu bar item that would run under the notch, so shrink instead.
@@ -347,19 +395,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         busy = true; lastPoll = Date(); redraw()
         let g = DispatchGroup()
         if visibleProviders.contains(where: { $0.name == "Claude" }) { queue.async(group: g) {
-            let u = ClaudeSource.fetch(), m = ClaudeSource.model()
-            DispatchQueue.main.async { Self.apply(u, m, &self.claude, "Couldn't read Claude usage (is Claude Code signed in?)"); self.redraw() }
+            let (u, problem) = ClaudeSource.fetch(), m = ClaudeSource.model()
+            DispatchQueue.main.async { Self.apply(u, problem, m, &self.claude, "Couldn't read Claude usage (is Claude Code signed in?)"); self.redraw() }
         } }
         if visibleProviders.contains(where: { $0.name == "Codex" }) { queue.async(group: g) {
             let u = CodexSource.fetch(), m = CodexSource.model()
-            DispatchQueue.main.async { Self.apply(u, m, &self.codex, "Couldn't read Codex usage (is Codex signed in?)"); self.redraw() }
+            DispatchQueue.main.async { Self.apply(u, nil, m, &self.codex, "Couldn't read Codex usage (is Codex signed in?)"); self.redraw() }
         } }
         g.notify(queue: .main) { self.busy = false }
     }
 
-    static func apply(_ u: (Window, Window)?, _ m: String?, _ p: inout Provider, _ err: String) {
+    static func apply(_ u: (Window, Window)?, _ problem: UsageProblem?, _ m: String?, _ p: inout Provider, _ err: String) {
         if let m { p.model = m }
-        if let u { p.fiveHour = u.0; p.week = u.1; p.updated = Date(); p.error = nil } else { p.error = err }
+        if let u { p.fiveHour = u.0; p.week = u.1; p.updated = Date(); p.error = nil; p.problem = nil }
+        else { p.problem = problem ?? .noReply; p.error = problem?.message(p.name) ?? err }
     }
 
     func redraw() {
@@ -369,7 +418,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dashboard.availableNames = availableNames
         item.length = providers.isEmpty ? 44 : Panel.total(Panel.level, count: providers.count)
         item.button?.image = providers.isEmpty ? NSImage(systemSymbolName: "gauge.with.dots.needle.50percent", accessibilityDescription: "Usage Bar setup") : Panel.image(providers)
-        item.button?.setAccessibilityLabel(providers.isEmpty ? "Usage Bar. Install Claude Code or Codex to get started." : providers.map { "\($0.name): 5 hour \(Int($0.fiveHour?.percent ?? 0)) percent, week \(Int($0.week?.percent ?? 0)) percent" }.joined(separator: ". "))
+        item.button?.setAccessibilityLabel(providers.isEmpty ? "Usage Bar. Install Claude Code or Codex to get started." : providers.map { $0.problem?.needsSignIn == true ? "\($0.name): sign in needed" : "\($0.name): 5 hour \(Int($0.fiveHour?.percent ?? 0)) percent, week \(Int($0.week?.percent ?? 0)) percent" }.joined(separator: ". "))
     }
 
     @objc func togglePanel() {
@@ -398,6 +447,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             close: { [weak self] in self?.closePanel() },
             login: { [weak self] in self?.toggleLogin() }, quit: { [weak self] in self?.quit() },
             open: { [weak self] session in self?.openSession(session) },
+            signIn: { [weak self] in self?.signInToClaude() },
             toggleProvider: { [weak self] name in self?.toggleProvider(name) }))
         let trigger = window.convertToScreen(button.convert(button.bounds, to: nil))
         let x = trigger.midX - width / 2
@@ -427,7 +477,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     var sessionPanelHeight: CGFloat {
         let rows = max(1, visibleProviders.map { provider in dashboard.sessions.filter { $0.provider == provider.name }.count }.max() ?? 0)
-        return CGFloat(30 + min(rows, 6) * 38)
+        let notice: CGFloat = visibleProviders.contains { $0.error != nil } ? 40 : 0
+        return CGFloat(30 + min(rows, 6) * 38) + notice
     }
 
     func resizeSessionPanel() {
@@ -487,7 +538,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.argumen
         c.model = "Opus 5.5"; x.model = "6.1-Sol"
         c.fiveHour = win(0); c.week = win(2); x.fiveHour = win(4); x.week = win(6)
     } else {
-        App.apply(ClaudeSource.fetch(), ClaudeSource.model(), &c, "claude failed"); App.apply(CodexSource.fetch(), CodexSource.model(), &x, "codex failed")
+        let (cu, cp) = ClaudeSource.fetch()
+        App.apply(cu, cp, ClaudeSource.model(), &c, "claude failed"); App.apply(CodexSource.fetch(), nil, CodexSource.model(), &x, "codex failed")
     }
     for p in [c, x] { print(p.name, p.model, p.fiveHour as Any, p.week as Any, p.error ?? "ok") }
     if let l = CommandLine.arguments.firstIndex(of: "--level") { Panel.level = Int(CommandLine.arguments[l + 1])! }
