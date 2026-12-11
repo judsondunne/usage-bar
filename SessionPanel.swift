@@ -88,6 +88,7 @@ struct SessionPanelView: View {
     var login: () -> Void
     var quit: () -> Void
     var open: (LiveSession) -> Void
+    var signIn: () -> Void
     var toggleProvider: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
@@ -95,7 +96,7 @@ struct SessionPanelView: View {
         HStack(alignment: .top, spacing: Panel.gap) {
             ForEach(model.providers, id: \.name) { provider in
                 ProviderColumn(provider: provider, sessions: model.sessions.filter { $0.provider == provider.name },
-                               loading: model.loading, error: model.errors[provider.name], open: open)
+                               loading: model.loading, error: model.errors[provider.name], open: open, signIn: signIn)
                     .frame(width: Panel.w)
                     .modifier(SessionGlass())
             }
@@ -150,6 +151,7 @@ private struct ProviderColumn: View {
     let loading: Bool
     let error: String?
     let open: (LiveSession) -> Void
+    let signIn: () -> Void
     var accent: Color { provider.name == "Claude" ? Color(nsColor: Style.rgb(0xBE6747)) : Color(nsColor: Style.rgb(0x16836E)) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -165,6 +167,23 @@ private struct ProviderColumn: View {
             }
             .padding(.horizontal, 8).padding(.vertical, 7)
             Divider().padding(.horizontal, 8)
+            if let usageError = provider.error {
+                // Without this, a failed usage read only shows as empty bars.
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 9))
+                        .foregroundStyle(Color(nsColor: Style.amber)).accessibilityHidden(true)
+                    Text(usageError).font(.system(size: 9.5, weight: .medium))
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 2)
+                    if provider.problem?.needsSignIn == true {
+                        Button("Sign In…", action: signIn)
+                            .font(.system(size: 9.5, weight: .semibold)).controlSize(.mini).buttonStyle(.borderedProminent)
+                            .help("Opens Terminal to sign Claude Code in")
+                    }
+                }
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                Divider().padding(.horizontal, 8)
+            }
             if loading {
                 Text("Loading…").font(.system(size: 10)).foregroundStyle(.secondary).padding(8)
             } else if let error {
