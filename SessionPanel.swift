@@ -36,6 +36,7 @@ final class SessionWindow: NSPanel {
 }
 final class SessionDashboard: ObservableObject {
     @Published var providers: [Provider] = []
+    @Published var availableNames: [String] = []
     @Published var sessions: [LiveSession] = [] { didSet { onUpdate?() } }
     var onUpdate: (() -> Void)?
     @Published var errors: [String: String] = [:]
@@ -87,6 +88,7 @@ struct SessionPanelView: View {
     var login: () -> Void
     var quit: () -> Void
     var open: (LiveSession) -> Void
+    var toggleProvider: (String) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealed = false
     var body: some View {
@@ -104,6 +106,11 @@ struct SessionPanelView: View {
         .scaleEffect(revealed || reduceMotion ? 1 : 0.97, anchor: .top)
         .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .easeOut(duration: 0.2)) { revealed = true } }
         .contextMenu {
+            ForEach(model.availableNames, id: \.self) { name in
+                Toggle("Show " + name, isOn: Binding(get: { model.providers.contains { $0.name == name } }, set: { _ in toggleProvider(name) }))
+                    .disabled(model.providers.count == 1 && model.providers.first?.name == name)
+            }
+            Divider()
             Button("Refresh", action: refresh)
             Button(SMAppService.mainApp.status == .enabled ? "Disable Open at Login" : "Enable Open at Login", action: login)
             Button("Quit Usage Bar", action: quit)

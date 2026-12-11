@@ -2,7 +2,11 @@
 # Builds UsageBar.app next to this script.
 set -e
 cd "$(dirname "$0")"; A="$PWD/Usage Bar.app"; rm -rf "$A" .build; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources" .build/i.iconset
-[[ -d .build/cl.iconset ]] || iconutil -c iconset /Applications/Claude.app/Contents/Resources/electron.icns -o .build/cl.iconset
+CLAUDE_ICON=/Applications/Claude.app/Contents/Resources/electron.icns
+[[ -f "$CLAUDE_ICON" ]] || CLAUDE_ICON="$HOME/Applications/Claude.app/Contents/Resources/electron.icns"
+if [[ -f "$CLAUDE_ICON" ]]; then
+    iconutil -c iconset "$CLAUDE_ICON" -o .build/cl.iconset
+fi
 python3 icons.py ".build/cl.iconset/icon_512x512@2x.png" .build
 cp sessions.py "$A/Contents/Resources/"
 cp .build/claude.png .build/codex.png "$A/Contents/Resources/"
@@ -12,5 +16,8 @@ cat > "$A/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>local.usagebar.app</string><key>CFBundleName</key><string>Usage Bar</string><key>CFBundleExecutable</key><string>UsageBar</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string><key>CFBundleIconFile</key><string>AppIcon</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>LSUIElement</key><true/></dict></plist>
 P
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift -o "$A/Contents/MacOS/UsageBar"
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift ProviderSelection.swift -o "$A/Contents/MacOS/UsageBar"
 codesign --force --sign - "$A"; rm -rf .build; echo built

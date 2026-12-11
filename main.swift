@@ -130,7 +130,7 @@ enum ClaudeSource {
 enum CodexSource {
     static func fetch() -> (Window, Window)? {
         guard let exe = CLI.first(["/Applications/Codex.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
-                                   "/Applications/Codex.app/Contents/Resources/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]) else { return nil }
+                                   "/Applications/Codex.app/Contents/Resources/codex", "\(NSHomeDirectory())/Applications/Codex.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "\(NSHomeDirectory())/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]) else { return nil }
         let r = CLI.ask(exe, ["app-server"],
                         [#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"usagebar","version":"1.0"}}}"#,
                          #"{"method":"initialized"}"#, #"{"id":2,"method":"account/rateLimits/read"}"#]) { o in
@@ -198,7 +198,7 @@ enum Panel {
     static var xTime: CGFloat { xBar + 63 }
     static func width(_ l: Int) -> CGFloat { [180, 140][l] }
     static var w: CGFloat { width(level) }
-    static func total(_ l: Int) -> CGFloat { width(l) * 2 + gap }
+    static func total(_ l: Int, count: Int = 2) -> CGFloat { width(l) * CGFloat(count) + gap * CGFloat(max(0, count - 1)) }
 
     static func text(_ s: String, _ x: CGFloat, midY: CGFloat, _ font: NSFont, _ c: NSColor, skew: CGFloat = 0, maxW: CGFloat = 200, right: CGFloat? = nil) {
         var a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: c]
@@ -279,6 +279,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var panelTimer: Timer?
     var claude = Provider(name: "Claude", model: "", italicModel: true, iconName: "claude")
     var codex = Provider(name: "Codex", model: "", italicModel: false, iconName: "codex")
+    var availableNames: [String] { ProviderSelection.available() }
+    var visibleProviders: [Provider] {
+        let names = ProviderSelection.visible(available: availableNames, hidden: UserDefaults.standard.stringArray(forKey: "hiddenProviders") ?? [])
+        return [claude, codex].filter { names.contains($0.name) }
+    }
+    func toggleProvider(_ name: String) {
+        var hidden = UserDefaults.standard.stringArray(forKey: "hiddenProviders") ?? []
+        if visibleProviders.contains(where: { $0.name == name }) {
+            guard visibleProviders.count > 1 else { return }
+            hidden.append(name)
+        } else { hidden.removeAll { $0 == name } }
+        UserDefaults.standard.set(hidden, forKey: "hiddenProviders")
+        redraw(); refresh()
+    }
     var lastShrink = Date.distantPast, busy = false, lastPoll = Date.distantPast
     let queue = DispatchQueue(label: "usage", attributes: .concurrent)
 
@@ -323,23 +337,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return sum + bw
         }
         let room = win.frame.maxX - left.minX - others
-        let l = (0...1).first { Panel.total($0) + pad <= room } ?? 1
+        let l = (0...1).first { Panel.total($0, count: visibleProviders.count) + pad <= room } ?? 1
         if l < Panel.level, Date().timeIntervalSince(lastShrink) < 30 { return }
-        if l != Panel.level { if l > Panel.level { lastShrink = Date() }; Panel.level = l; item.length = Panel.total(l); redraw() }
+        if l != Panel.level { if l > Panel.level { lastShrink = Date() }; Panel.level = l; item.length = Panel.total(l, count: visibleProviders.count); redraw() }
     }
 
     @objc func refresh() {
         if busy { return }
-        busy = true; lastPoll = Date()
+        busy = true; lastPoll = Date(); redraw()
         let g = DispatchGroup()
-        queue.async(group: g) {
+        if visibleProviders.contains(where: { $0.name == "Claude" }) { queue.async(group: g) {
             let u = ClaudeSource.fetch(), m = ClaudeSource.model()
             DispatchQueue.main.async { Self.apply(u, m, &self.claude, "Couldn't read Claude usage (is Claude Code signed in?)"); self.redraw() }
-        }
-        queue.async(group: g) {
+        } }
+        if visibleProviders.contains(where: { $0.name == "Codex" }) { queue.async(group: g) {
             let u = CodexSource.fetch(), m = CodexSource.model()
             DispatchQueue.main.async { Self.apply(u, m, &self.codex, "Couldn't read Codex usage (is Codex signed in?)"); self.redraw() }
-        }
+        } }
         g.notify(queue: .main) { self.busy = false }
     }
 
@@ -349,17 +363,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func redraw() {
-        item.button?.image = Panel.image([claude, codex])
-        dashboard.providers = [claude, codex]
-        item.button?.setAccessibilityLabel([claude, codex].map { "\($0.name): 5 hour \(Int($0.fiveHour?.percent ?? 0)) percent, week \(Int($0.week?.percent ?? 0)) percent" }.joined(separator: ". "))
+        let providers = visibleProviders
+        if dashboard.providers.map(\.name) != providers.map(\.name) { closePanel() }
+        dashboard.providers = providers
+        dashboard.availableNames = availableNames
+        item.length = providers.isEmpty ? 44 : Panel.total(Panel.level, count: providers.count)
+        item.button?.image = providers.isEmpty ? NSImage(systemSymbolName: "gauge.with.dots.needle.50percent", accessibilityDescription: "Usage Bar setup") : Panel.image(providers)
+        item.button?.setAccessibilityLabel(providers.isEmpty ? "Usage Bar. Install Claude Code or Codex to get started." : providers.map { "\($0.name): 5 hour \(Int($0.fiveHour?.percent ?? 0)) percent, week \(Int($0.week?.percent ?? 0)) percent" }.joined(separator: ". "))
     }
 
     @objc func togglePanel() {
         if sessionPanel?.isVisible == true { closePanel(); return }
         guard let button = item.button, let window = button.window else { return }
+        guard !visibleProviders.isEmpty else {
+            let menu = NSMenu()
+            menu.addItem(NSMenuItem(title: "Install Claude Code or Codex to get started", action: nil, keyEquivalent: ""))
+            let refreshItem = NSMenuItem(title: "Check Again", action: #selector(refresh), keyEquivalent: "r"); refreshItem.target = self; menu.addItem(refreshItem)
+            let quitItem = NSMenuItem(title: "Quit Usage Bar", action: #selector(quit), keyEquivalent: "q"); quitItem.target = self; menu.addItem(quitItem)
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
+            return
+        }
         dashboard.refresh()
         let screen = window.screen ?? NSScreen.main!
-        let width = min(Panel.total(Panel.level), screen.visibleFrame.width - 24)
+        let width = min(Panel.total(Panel.level, count: visibleProviders.count), screen.visibleFrame.width - 24)
         let height = sessionPanelHeight
         let panel = SessionWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -371,7 +397,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             refresh: { [weak self] in self?.refresh(); self?.dashboard.refresh() },
             close: { [weak self] in self?.closePanel() },
             login: { [weak self] in self?.toggleLogin() }, quit: { [weak self] in self?.quit() },
-            open: { [weak self] session in self?.openSession(session) }))
+            open: { [weak self] session in self?.openSession(session) },
+            toggleProvider: { [weak self] name in self?.toggleProvider(name) }))
         let trigger = window.convertToScreen(button.convert(button.bounds, to: nil))
         let x = trigger.midX - width / 2
         panel.setFrameOrigin(NSPoint(x: x, y: trigger.minY - height - 8))
@@ -399,7 +426,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     var sessionPanelHeight: CGFloat {
-        let rows = max(1, dashboard.sessions.filter { $0.provider == "Claude" }.count, dashboard.sessions.filter { $0.provider == "Codex" }.count)
+        let rows = max(1, visibleProviders.map { provider in dashboard.sessions.filter { $0.provider == provider.name }.count }.max() ?? 0)
         return CGFloat(30 + min(rows, 6) * 38)
     }
 

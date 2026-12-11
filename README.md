@@ -10,7 +10,9 @@
 
 ## What it shows
 
-For both Claude and Codex, at a glance:
+Works with **Claude only, Codex only, or both**. Installed providers appear automatically; missing providers take no space. When both are installed, right-click the dropdown to choose Show Claude and Show Codex. At least one installed provider stays visible.
+
+For each visible provider, at a glance:
 
 - The model you used last
 - Your **5-hour** and **weekly** usage, as a bar and a percentage
@@ -23,7 +25,7 @@ For both Claude and Codex, at a glance:
 | Red bar | 90% used, pace yourself |
 | **Bold blue time** | Use it or lose it: the limit resets soon and over 20% is still unspent |
 
-Click the bubbles to unfold two compact frosted-black glass columns, exactly as wide as the menu bar bubbles above. Each column lists local live sessions with a full-width title, running or idle state, elapsed time, and cumulative token usage (including cached input). Click a row to open that session in Claude or Codex. Claude desktop links use its host session ID; Claude CLI sessions without a desktop host ID are shown but cannot be opened from this panel. Timers tick each second and sessions refresh every five seconds while open. Scroll for more sessions and hover for full titles and exact token totals. Escape or clicking outside dismisses the panel. Right-click for Refresh, Open at Login, and Quit.
+Click the bubbles to unfold one or two compact frosted-black glass columns, exactly as wide as the menu bar bubbles above. Each column lists local live sessions with a full-width title, running or idle state, elapsed time, and cumulative token usage (including cached input). Click a row to open that session in Claude or Codex. Claude desktop links use its host session ID; Claude CLI sessions without a desktop host ID are shown but cannot be opened from this panel. Timers tick each second and sessions refresh every five seconds while open. Scroll for more sessions and hover for full titles and exact token totals. Escape or clicking outside dismisses the panel. Right-click for Refresh, Open at Login, and Quit.
 
 The blue alert starts an hour before a 5-hour reset and a day before a weekly one. The menu bar continues to show usage and reset countdowns.
 
@@ -33,7 +35,7 @@ The blue alert starts an hour before a 5-hour reset and a day before a weekly on
 
 ## Install
 
-You need macOS 14 or later, Xcode's command line tools, Python 3 with Pillow, and the Claude and Codex desktop apps (their icons are read from your own copies at build time). Sign in to [Claude Code](https://claude.com/claude-code) and Codex first.
+You need macOS 14 or later, Xcode's command line tools, Python 3 with Pillow, and at least one of Claude Code or Codex. Sign in to whichever provider you use. Desktop apps are optional when their CLI is installed; builds use installed app icons when present and fallback icons otherwise. With neither provider installed, a small setup item remains available until you install one.
 
 ```bash
 git clone https://github.com/judsondunne/usage-bar.git
