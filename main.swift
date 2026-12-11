@@ -478,7 +478,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var sessionPanelHeight: CGFloat {
         let rows = max(1, visibleProviders.map { provider in dashboard.sessions.filter { $0.provider == provider.name }.count }.max() ?? 0)
         let notice: CGFloat = visibleProviders.contains { $0.error != nil } ? 40 : 0
-        return CGFloat(30 + min(rows, 6) * 38) + notice
+        return CGFloat(88 + min(rows, 6) * 38) + notice
     }
 
     func resizeSessionPanel() {

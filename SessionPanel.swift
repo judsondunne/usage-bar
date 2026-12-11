@@ -202,6 +202,9 @@ private struct ProviderColumn: View {
                 .frame(height: CGFloat(min(6, sessions.count)) * 37)
                 .scrollIndicators(.hidden)
             }
+            Divider().padding(.horizontal, 8)
+            WeeklyPacingBar(provider: provider)
+                .padding(.horizontal, 8).padding(.vertical, 9)
         }
     }
 }
@@ -247,5 +250,58 @@ private struct SessionRow: View {
         .accessibilityLabel("Open \(session.title) in \(session.provider), \(session.status)")
         .help("\(session.title)\n\(session.status) · \(session.tokens?.formatted() ?? "Unreported") session tokens including cache")
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+private struct WeeklyPacingBar: View {
+    let provider: Provider
+    private var tint: Color {
+        provider.name == "Claude" ? Color(red: 1, green: 0.65, blue: 0.45) : Color(red: 0.32, green: 0.88, blue: 0.75)
+    }
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let pace = provider.week.flatMap { WeeklyPace(used: $0.percent, resetsAt: $0.resetsAt, now: context.date) }
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("Weekly pace").fontWeight(.medium)
+                    Spacer(minLength: 2)
+                    Text(provider.week.map { "\(Int($0.percent.rounded()))% used" } ?? "—")
+                        .monospacedDigit().foregroundStyle(tint)
+                }.font(.system(size: 9))
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.12)).frame(height: 5)
+                        if let usage = provider.week {
+                            Capsule().fill(tint.gradient)
+                                .frame(width: geometry.size.width * min(1, max(0, usage.percent / 100)), height: 5)
+                        }
+                        ForEach(1..<7) { day in
+                            Rectangle().fill(.black.opacity(0.5)).frame(width: 1, height: 5)
+                                .offset(x: geometry.size.width * CGFloat(day) / 7)
+                        }
+                        if let pace {
+                            Capsule().fill(.white).frame(width: 2, height: 11)
+                                .shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
+                                .offset(x: min(geometry.size.width - 2, max(0, geometry.size.width * pace.expected / 100 - 1)))
+                        }
+                    }.frame(height: 11)
+                }.frame(height: 11)
+                if let pace {
+                    HStack(spacing: 2) {
+                        Text("Aim \(Int(pace.expected.rounded()))% now")
+                        Spacer(minLength: 1)
+                        Text(provider.stale || provider.error != nil ? "Last known" : pace.status)
+                    }.font(.system(size: 8)).monospacedDigit().foregroundStyle(.secondary)
+                } else {
+                    Text(provider.week == nil ? "Weekly usage unavailable" : "Waiting for reset update")
+                        .font(.system(size: 8)).foregroundStyle(.secondary)
+                }
+            }
+            .help(pace.map { "Goal: use \(Int($0.goal))% by the weekly reset. The white marker is your evenly spread target right now; the colored bar is actual usage. Seven segments represent seven days. Resets \(provider.week!.resetsAt!.formatted(date: .abbreviated, time: .shortened))." } ?? "Waiting for a current weekly limit and reset time.")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(provider.name) weekly usage pacing")
+            .accessibilityValue(pace.map { "\(Int($0.used.rounded())) percent used. Target now \(Int($0.expected.rounded())) percent. \($0.status). Goal \(Int($0.goal)) percent by reset." } ?? "Weekly pacing unavailable")
+        }
     }
 }

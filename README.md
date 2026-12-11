@@ -27,6 +27,8 @@ For each visible provider, at a glance:
 
 Click the bubbles to unfold one or two compact frosted-black glass columns, exactly as wide as the menu bar bubbles above. Each column lists local live sessions with a full-width title, running or idle state, elapsed time, and cumulative token usage (including cached input). Click a row to open that session in Claude or Codex. Claude desktop links use its host session ID; Claude CLI sessions without a desktop host ID are shown but cannot be opened from this panel. Timers tick each second and sessions refresh every five seconds while open. Scroll for more sessions and hover for full titles and exact token totals. Escape or clicking outside dismisses the panel. Right-click for Refresh, Open at Login, and Quit.
 
+Below each platform's sessions, a weekly pacing bar compares actual allowance used against an even target of 100% by that platform's weekly reset. Seven segments represent seven days; the white marker shows the target right now. The labels show the target percentage and whether usage is ahead, behind, or on pace. Missing or expired reset data is marked unavailable instead of inventing a target.
+
 The blue alert starts an hour before a 5-hour reset and a day before a weekly one. The menu bar continues to show usage and reset countdowns.
 
 | | |
