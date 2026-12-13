@@ -63,15 +63,27 @@ struct WidgetFace: View {
                         Text(checked,style:.relative).monospacedDigit()
                     }
                     Spacer(minLength:2)
-                    Button(intent:RefreshUsage()) {Image(systemName:"arrow.clockwise")}
-                        .buttonStyle(.plain).accessibilityLabel("Refresh usage")
-                }.font(.caption2).foregroundStyle(.secondary)
+                }.font(.caption2).foregroundStyle(.secondary).padding(.trailing, 20)
             }
         }
         .padding(6)
+        .overlay(alignment: .bottomTrailing) {
+            if !providers.isEmpty {
+                Button(intent: RefreshUsage()) { Image(systemName: "arrow.clockwise").font(.caption2) }
+                    .buttonStyle(WidgetRefreshStyle()).padding(6)
+                    .accessibilityLabel("Refresh usage")
+            }
+        }
         .containerBackground(for:.widget) {Color.black.opacity(0.82)}
         .environment(\.colorScheme,.dark)
         .widgetURL(URL(string:"usagebar://open"))
+    }
+}
+private struct WidgetRefreshStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(.secondary)
+            .frame(width: 44, height: 44, alignment: .bottomTrailing)
+            .contentShape(Rectangle()).opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
 struct BothUsageWidget: Widget {
