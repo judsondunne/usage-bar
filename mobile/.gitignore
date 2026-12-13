@@ -1,0 +1,10 @@
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.p8
+*.mobileprovision
+*.ipa
+.env
+.env.*
+bridge/state.json
+bridge/state.json.tmp

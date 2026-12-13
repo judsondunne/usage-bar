@@ -1,0 +1,78 @@
+name: UsageBarMobile
+options:
+  bundleIdPrefix: com.judsondunne.usagebar
+  deploymentTarget:
+    iOS: '26.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: 2S64MC28Q9
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: '1'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  UsageBarMobile:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: UsageBarWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.judsondunne.usagebar.mobile
+        INFOPLIST_KEY_CFBundleDisplayName: Usage Bar
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Usage Bar
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        SharedKeychainGroup: $(AppIdentifierPrefix)com.judsondunne.usagebar.shared
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [usagebar]
+    entitlements:
+      path: App/UsageBar.entitlements
+      properties:
+        aps-environment: development
+        com.apple.security.application-groups: [group.com.judsondunne.usagebar]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.judsondunne.usagebar.shared]
+  UsageBarWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.judsondunne.usagebar.mobile.widget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Usage Bar
+        SharedKeychainGroup: $(AppIdentifierPrefix)com.judsondunne.usagebar.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/UsageWidget.entitlements
+      properties:
+        aps-environment: development
+        com.apple.security.application-groups: [group.com.judsondunne.usagebar]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.judsondunne.usagebar.shared]
+  UsageBarMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: UsageBarMobile
+schemes:
+  UsageBarMobile:
+    build:
+      targets:
+        UsageBarMobile: all
+        UsageBarWidget: all
+    test:
+      targets: [UsageBarMobileTests]
