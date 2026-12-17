@@ -37,6 +37,14 @@ if codex_src:
 else:
     x=fallback('>_', (60,89,190)).resize((256,256),Image.LANCZOS)
 x.save(out+'/codex.png')
+# Cursor's ICNS includes macOS icon padding. Normalize the opaque tile to the
+# same visible bounds and resolution as Codex before all three draw at 20pt.
+cursor_src=Path(out)/'cursor-source.png'
+if cursor_src.is_file():
+    cursor=Image.open(cursor_src).convert('RGBA')
+    bounds=cursor.getchannel('A').point(lambda v:255 if v>200 else 0).getbbox()
+    if bounds:
+        cursor.crop(bounds).resize((256,256),Image.LANCZOS).save(out+'/cursor.png')
 # App icon: both tiles' bars
 a=Image.new('RGBA',(N,N),(0,0,0,0)); b,_=rr(grad((36,12,13),(12,4,5))); b=b.resize((824,824)); a.paste(b,(100,100),b); d=ImageDraw.Draw(a)
 for y,ic,f in [(330,c,.62),(570,x,.3)]:

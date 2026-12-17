@@ -95,33 +95,29 @@ final class CursorBar: NSObject {
             fallback?.isVisible = true
             fallback?.length = Self.width
         }
+        // An accessory panel otherwise follows the app's Aqua appearance, while
+        // NSStatusBarButton follows the wallpaper's menu-bar appearance.
+        bubble?.appearance = NSAppearance(named: .darkAqua)
         redraw()
     }
 
     private func redraw() {
         let usage = state.usage, error = state.error, stale = state.stale || state.error != nil
-        let barX = Panel.xBar, percentX = Panel.xPct, timeX = Panel.xTime
         let image = NSImage(size: NSSize(width: Self.width, height: Panel.h), flipped: false) { _ in
+            // Image-only NSButtons may ask NSImage to draw in an Aqua cache even
+            // inside a dark panel. Render the menu-bar palette explicitly.
+            NSAppearance(named: .darkAqua)!.performAsCurrentDrawingAppearance {
             Panel.glass(NSRect(x: 0, y: 0, width: Self.width, height: Panel.h))
             let ctx = NSGraphicsContext.current!
             ctx.saveGraphicsState(); defer { ctx.restoreGraphicsState() }
-            if stale && usage != nil { ctx.cgContext.setAlpha(0.55) }
-            NSImage(named: "cursor")?.draw(in: NSRect(x: 4, y: 4, width: 20, height: 20))
-            func row(_ label: String, _ percent: Double?, _ y: CGFloat, unlimited: Bool = false) {
-                Panel.text(label, 0, midY: y, .systemFont(ofSize: 8.5, weight: .semibold), Style.text, right: barX - 4)
-                let r = NSRect(x: barX, y: y - 2.25, width: 32, height: 4.5)
-                Style.track.setFill(); NSBezierPath(roundedRect: r, xRadius: 2.25, yRadius: 2.25).fill()
-                if let percent {
-                    Style.color(percent).setFill()
-                    NSBezierPath(roundedRect: NSRect(x: barX, y: r.minY, width: max(4.5, 32 * percent / 100), height: 4.5), xRadius: 2.25, yRadius: 2.25).fill()
-                }
-                Panel.text(unlimited ? "∞" : percent.map { "\(Int($0.rounded()))%" } ?? "–", percentX, midY: y - 0.6,
-                           .monospacedDigitSystemFont(ofSize: 9.5, weight: .bold), percent.map(Style.color) ?? Style.text, maxW: 26)
-                Panel.text(usage == nil ? "" : countdown(usage?.resetsAt), timeX, midY: y,
-                           .monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold), Style.text, maxW: 27)
+            if stale && usage != nil { ctx.cgContext.setAlpha(0.5) }
+            Panel.drawIcon("cursor")
+            let plan = usage?.percent.map { Window(percent: $0, resetsAt: usage?.resetsAt) }
+            let api = usage?.apiPercent.map { Window(percent: $0, resetsAt: usage?.resetsAt) }
+            Panel.row("Plan", plan, 0, Panel.h / 2 + 5.75, leadWeek,
+                      value: usage?.unlimited == true && usage?.percent == nil ? "∞" : nil, reset: usage?.resetsAt)
+            Panel.row("API", api, 0, Panel.h / 2 - 5.75, leadWeek, reset: usage?.resetsAt)
             }
-            row("Plan", usage?.percent, 19.75, unlimited: usage?.unlimited == true && usage?.percent == nil)
-            row("API", usage?.apiPercent, 8.25)
             return true
         }
         image.isTemplate = false; button?.image = image

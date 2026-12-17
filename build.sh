@@ -7,14 +7,15 @@ CLAUDE_ICON=/Applications/Claude.app/Contents/Resources/electron.icns
 if [[ -f "$CLAUDE_ICON" ]]; then
     iconutil -c iconset "$CLAUDE_ICON" -o .build/cl.iconset
 fi
-python3 icons.py ".build/cl.iconset/icon_512x512@2x.png" .build
-cp sessions.py "$A/Contents/Resources/"
-cp .build/claude.png .build/codex.png "$A/Contents/Resources/"
 CURSOR_ICON=/Applications/Cursor.app/Contents/Resources/Cursor.icns
 [[ -f "$CURSOR_ICON" ]] || CURSOR_ICON="$HOME/Applications/Cursor.app/Contents/Resources/Cursor.icns"
 if [[ -f "$CURSOR_ICON" ]]; then
-    sips -s format png "$CURSOR_ICON" --out "$A/Contents/Resources/cursor.png" >/dev/null
+    sips -s format png "$CURSOR_ICON" --out .build/cursor-source.png >/dev/null
 fi
+python3 icons.py ".build/cl.iconset/icon_512x512@2x.png" .build
+cp sessions.py "$A/Contents/Resources/"
+cp .build/claude.png .build/codex.png "$A/Contents/Resources/"
+[[ ! -f .build/cursor.png ]] || cp .build/cursor.png "$A/Contents/Resources/"
 for s in 16 32 128 256 512; do sips -z $s $s .build/app.png --out .build/i.iconset/icon_${s}x$s.png >/dev/null; sips -z $((s*2)) $((s*2)) .build/app.png --out .build/i.iconset/icon_${s}x$s@2x.png >/dev/null; done
 iconutil -c icns .build/i.iconset -o "$A/Contents/Resources/AppIcon.icns"
 cat > "$A/Contents/Info.plist" <<P

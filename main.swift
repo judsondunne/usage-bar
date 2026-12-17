@@ -240,7 +240,8 @@ enum Panel {
         (s as NSString).draw(at: NSPoint(x: right.map { $0 - width } ?? x, y: base + f.descender), withAttributes: a)
     }
 
-    static func row(_ label: String, _ w: Window?, _ x0: CGFloat, _ y: CGFloat, _ lead: TimeInterval) {
+    static func row(_ label: String, _ w: Window?, _ x0: CGFloat, _ y: CGFloat, _ lead: TimeInterval,
+                    value: String? = nil, reset: Date? = nil) {
         let p = min(max(w?.percent ?? 0, 0), 100), c = Style.color(p)
         text(label, 0, midY: y, .systemFont(ofSize: 8.5, weight: .semibold), Style.text, right: x0 + xBar - 4)
         let bh: CGFloat = 4.5, r = NSRect(x: x0 + xBar, y: y - bh / 2, width: barW, height: bh)
@@ -249,9 +250,9 @@ enum Panel {
             let fw = max(bh, barW * p / 100)
             c.setFill(); NSBezierPath(roundedRect: NSRect(x: r.minX, y: r.minY, width: fw, height: bh), xRadius: bh / 2, yRadius: bh / 2).fill()
         }
-        text(w == nil ? "–" : "\(Int(p.rounded()))%", x0 + xPct, midY: y - 0.6, .monospacedDigitSystemFont(ofSize: 9.5, weight: .bold), w == nil ? Style.text : c, maxW: 26)
+        text(value ?? (w == nil ? "–" : "\(Int(p.rounded()))%"), x0 + xPct, midY: y - 0.6, .monospacedDigitSystemFont(ofSize: 9.5, weight: .bold), w == nil ? Style.text : c, maxW: 26)
         let hot = w?.useItUp(lead) ?? false
-        text(w == nil ? "" : countdown(w?.resetsAt), x0 + xTime, midY: y, .monospacedDigitSystemFont(ofSize: 9.5, weight: hot ? .heavy : .semibold), hot ? Style.nudge : Style.text, maxW: w0Time)
+        text(w == nil && reset == nil ? "" : countdown(w?.resetsAt ?? reset), x0 + xTime, midY: y, .monospacedDigitSystemFont(ofSize: 9.5, weight: hot ? .heavy : .semibold), hot ? Style.nudge : Style.text, maxW: w0Time)
     }
     static let w0Time: CGFloat = 27
 
@@ -270,12 +271,16 @@ enum Panel {
         ctx.restoreGraphicsState()
     }
 
+    static func drawIcon(_ name: String, at x0: CGFloat = 0) {
+        NSGraphicsContext.current?.imageInterpolation = .high
+        NSImage(named: name)?.draw(in: NSRect(x: x0 + 4, y: (h - icon) / 2, width: icon, height: icon))
+    }
+
     static func draw(_ p: Provider, at x0: CGFloat) {
         glass(NSRect(x: x0, y: 0, width: w, height: h))
         let ctx = NSGraphicsContext.current!
         ctx.saveGraphicsState(); if p.stale { ctx.cgContext.setAlpha(0.5) }
-        ctx.imageInterpolation = .high
-        NSImage(named: p.iconName)?.draw(in: NSRect(x: x0 + 4, y: (h - icon) / 2, width: icon, height: icon))
+        drawIcon(p.iconName, at: x0)
         let top = h / 2 + 5.75, bot = h / 2 - 5.75
         if level == 0 {
         text(p.name, x0 + xName, midY: top - 0.4, .systemFont(ofSize: 10, weight: .bold), Style.title, maxW: 38)
