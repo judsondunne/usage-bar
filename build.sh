@@ -10,6 +10,11 @@ fi
 python3 icons.py ".build/cl.iconset/icon_512x512@2x.png" .build
 cp sessions.py "$A/Contents/Resources/"
 cp .build/claude.png .build/codex.png "$A/Contents/Resources/"
+CURSOR_ICON=/Applications/Cursor.app/Contents/Resources/Cursor.icns
+[[ -f "$CURSOR_ICON" ]] || CURSOR_ICON="$HOME/Applications/Cursor.app/Contents/Resources/Cursor.icns"
+if [[ -f "$CURSOR_ICON" ]]; then
+    sips -s format png "$CURSOR_ICON" --out "$A/Contents/Resources/cursor.png" >/dev/null
+fi
 for s in 16 32 128 256 512; do sips -z $s $s .build/app.png --out .build/i.iconset/icon_${s}x$s.png >/dev/null; sips -z $((s*2)) $((s*2)) .build/app.png --out .build/i.iconset/icon_${s}x$s@2x.png >/dev/null; done
 iconutil -c icns .build/i.iconset -o "$A/Contents/Resources/AppIcon.icns"
 cat > "$A/Contents/Info.plist" <<P
@@ -19,5 +24,5 @@ P
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
-xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift ProviderSelection.swift UsageStatus.swift WeeklyPace.swift -o "$A/Contents/MacOS/UsageBar"
+xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift SessionPanel.swift ProviderSelection.swift UsageStatus.swift WeeklyPace.swift CursorUsage.swift CursorBar.swift -lsqlite3 -o "$A/Contents/MacOS/UsageBar"
 codesign --force --sign - "$A"; rm -rf .build; echo built

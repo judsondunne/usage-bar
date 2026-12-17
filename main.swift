@@ -303,6 +303,7 @@ enum Panel {
 // MARK: - App
 
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let cursorBar = CursorBar()
     var item: NSStatusItem!
     let dashboard = SessionDashboard()
     var sessionPanel: NSPanel?
@@ -344,6 +345,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let d = UserDefaults.standard
         if !d.bool(forKey: "didRegisterLogin") { try? SMAppService.mainApp.register(); d.set(true, forKey: "didRegisterLogin") }
         redraw(); refresh()
+        cursorBar.willOpen = { [weak self] in self?.closePanel() }
+        cursorBar.start()
+        if CommandLine.arguments.contains("--show-cursor") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.cursorBar.toggle() } }
         if CommandLine.arguments.contains("--show-panel") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.togglePanel() } }
         let t = Timer(timeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
         t.tolerance = 3; RunLoop.main.add(t, forMode: .common)
@@ -422,6 +426,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func togglePanel() {
+        cursorBar.close()
         if sessionPanel?.isVisible == true { closePanel(); return }
         guard let button = item.button, let window = button.window else { return }
         guard !visibleProviders.isEmpty else {

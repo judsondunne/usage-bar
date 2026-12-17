@@ -2,7 +2,7 @@
 
 # Usage Bar
 
-**Use every drop of your plan.** Usage Bar puts your live Claude and Codex limits in the Mac menu bar, so you never hit a limit by surprise and never let quota you paid for expire unused.
+**Use every drop of your plan.** Usage Bar puts your Claude, Codex and Cursor usage in the Mac menu bar.
 
 <p align="center"><img src="docs/demo.gif" alt="Usage climbing from green to red, then resetting"></p>
 
@@ -31,6 +31,14 @@ Below each platform's sessions, a weekly pacing bar compares actual allowance us
 
 The blue alert starts an hour before a 5-hour reset and a day before a weekly one. The menu bar continues to show usage and reset countdowns.
 
+### Cursor, left of the notch
+
+When Cursor.app is installed, a separate icon-only glass bubble, matching the current Claude/Codex bubble width, appears immediately left of the MacBook notch. Claude and Codex keep their existing widths and right-side placement. On displays without a notch, Cursor uses a normal, independently movable menu-bar item. The left bubble follows display and Space changes and respects menu-bar hiding; it is an accessory panel because macOS doesn't offer a public API to pin a standard status item left of the notch. Very long application menus can share this area.
+
+Cursor shows Plan and API usage, with its **billing-cycle** reset countdown. Click for allowance, reset date and pacing toward 100% by the actual cycle reset. Cursor's cycle is not presented as a five-hour or weekly limit. Usage refreshes every two minutes; failed refreshes keep the last known figures visibly dimmed.
+
+If the bubble says **Connect**, click it and choose **Connect Cursor**. macOS may ask you to allow Usage Bar to read **Cursor Safe Storage** in Keychain. Usage Bar reads Cursor's existing local login without changing it. If the session expired, sign in in Cursor itself, then refresh. No cookie copying or separate server is needed.
+
 | | |
 | --- | --- |
 | ![See the wall before you hit it](docs/limit-dark.png) | ![Use it before you lose it](docs/reset-light.png) |
@@ -58,9 +66,9 @@ It opens at login. You can turn that off from its menu.
 
 ## Privacy
 
-Usage Bar never sees your passwords or tokens. It asks the Claude Code and Codex command line tools you are already signed in to for your usage, and reads local settings, session registries, and read-only session logs for model names and session statistics. It has no analytics and no server.
+For Claude and Codex, Usage Bar asks the command line tools you are already signed in to for usage, and reads local settings, session registries, and read-only session logs for model names and session statistics. For Cursor, it reads the access token from Cursor's local database, decrypting it through Cursor's Keychain item when needed, and sends it only to `https://cursor.com/api/usage-summary`. Requests use an ephemeral session, disable cookie persistence and reject redirects. Usage Bar never logs or stores that credential, refreshes it, or changes Cursor's sign-in. It has no analytics and no server.
 
-Those usage requests are not a documented public API, so an update to either tool could break them.
+Those usage requests are not documented public APIs, so provider updates could break them.
 
 ---
 

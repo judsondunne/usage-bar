@@ -133,7 +133,7 @@ private struct BubbleMaterial: NSViewRepresentable {
     }
     func updateNSView(_ view: BubbleMaterialView, context: Context) { view.needsDisplay = true }
 }
-private struct SessionGlass: ViewModifier {
+struct SessionGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
