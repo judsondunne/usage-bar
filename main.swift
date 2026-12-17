@@ -241,7 +241,8 @@ enum Panel {
     }
 
     static func row(_ label: String, _ w: Window?, _ x0: CGFloat, _ y: CGFloat, _ lead: TimeInterval,
-                    value: String? = nil, reset: Date? = nil) {
+                    value: String? = nil, reset: Date? = nil, inset: CGFloat = 0) {
+        let xBar = Self.xBar + inset, xPct = Self.xPct + inset, xTime = Self.xTime + inset
         let p = min(max(w?.percent ?? 0, 0), 100), c = Style.color(p)
         text(label, 0, midY: y, .systemFont(ofSize: 8.5, weight: .semibold), Style.text, right: x0 + xBar - 4)
         let bh: CGFloat = 4.5, r = NSRect(x: x0 + xBar, y: y - bh / 2, width: barW, height: bh)
@@ -252,7 +253,8 @@ enum Panel {
         }
         text(value ?? (w == nil ? "–" : "\(Int(p.rounded()))%"), x0 + xPct, midY: y - 0.6, .monospacedDigitSystemFont(ofSize: 9.5, weight: .bold), w == nil ? Style.text : c, maxW: 26)
         let hot = w?.useItUp(lead) ?? false
-        text(w == nil && reset == nil ? "" : countdown(w?.resetsAt ?? reset), x0 + xTime, midY: y, .monospacedDigitSystemFont(ofSize: 9.5, weight: hot ? .heavy : .semibold), hot ? Style.nudge : Style.text, maxW: w0Time)
+        let timeWidth = inset == 0 ? w0Time : min(w0Time, Self.w - xTime - 4)
+        text(w == nil && reset == nil ? "" : countdown(w?.resetsAt ?? reset), x0 + xTime, midY: y, .monospacedDigitSystemFont(ofSize: 9.5, weight: hot ? .heavy : .semibold), hot ? Style.nudge : Style.text, maxW: timeWidth)
     }
     static let w0Time: CGFloat = 27
 

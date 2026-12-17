@@ -103,6 +103,11 @@ final class CursorBar: NSObject {
 
     private func redraw() {
         let usage = state.usage, error = state.error, stale = state.stale || state.error != nil
+        let labelFont = NSFont.systemFont(ofSize: 8.5, weight: .semibold)
+        func labelWidth(_ label: String) -> CGFloat { (label as NSString).size(withAttributes: [.font: labelFont]).width }
+        // Longer labels need extra room so their left edge has the same icon
+        // clearance as the widest standard label, while keeping the 4pt bar gap.
+        let labelInset = max(0, max(labelWidth("Plan"), labelWidth("API")) - max(labelWidth("5h"), labelWidth("wk")))
         let image = NSImage(size: NSSize(width: Self.width, height: Panel.h), flipped: false) { _ in
             // Image-only NSButtons may ask NSImage to draw in an Aqua cache even
             // inside a dark panel. Render the menu-bar palette explicitly.
@@ -115,8 +120,8 @@ final class CursorBar: NSObject {
             let plan = usage?.percent.map { Window(percent: $0, resetsAt: usage?.resetsAt) }
             let api = usage?.apiPercent.map { Window(percent: $0, resetsAt: usage?.resetsAt) }
             Panel.row("Plan", plan, 0, Panel.h / 2 + 5.75, leadWeek,
-                      value: usage?.unlimited == true && usage?.percent == nil ? "∞" : nil, reset: usage?.resetsAt)
-            Panel.row("API", api, 0, Panel.h / 2 - 5.75, leadWeek, reset: usage?.resetsAt)
+                      value: usage?.unlimited == true && usage?.percent == nil ? "∞" : nil, reset: usage?.resetsAt, inset: labelInset)
+            Panel.row("API", api, 0, Panel.h / 2 - 5.75, leadWeek, reset: usage?.resetsAt, inset: labelInset)
             }
             return true
         }
